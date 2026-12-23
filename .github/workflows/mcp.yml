@@ -1,0 +1,20 @@
+name: Test popicons MCP
+on:
+  push:
+    paths: ['mcp/**', 'catalog/*.json', '.github/workflows/mcp.yml']
+  pull_request:
+    paths: ['mcp/**', 'catalog/*.json', '.github/workflows/mcp.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && npm test
+        working-directory: mcp

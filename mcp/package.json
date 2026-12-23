@@ -1,0 +1,18 @@
+{
+  "name": "@popicons/mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test server.test.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@resvg/resvg-js": "2.6.2",
+    "zod": "4.6.7"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+.DS_Store
+*.tgz
+/scripts/frameworks/out/
+/scripts/frameworks/popicons-test.*/
+/dist/

@@ -1,0 +1,66 @@
+name: Release popicons
+on:
+  push:
+    branches: [main]
+    paths: ['catalog/*.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'uxthings/popicons' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require append-only catalog history
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: git diff --exit-code --no-renames --diff-filter=MDT "$BEFORE" HEAD -- catalog/
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm install --global npm@11.16.0 --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: scripts/frameworks
+      - run: node --test scripts/frameworks/recovery.test.mjs
+      - run: node scripts/frameworks/release.mjs prepare
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: verified-packages
+          path: scripts/frameworks/out/*/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  packages:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm install --global npm@11.16.0 --ignore-scripts
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: verified-packages
+          path: scripts/frameworks/out
+      - run: node scripts/frameworks/release.mjs publish
+      # Existing Community installs check this alias before their other sources.
+      - name: Refresh the catalog cache for older Figma plugins
+        continue-on-error: true
+        run: curl --fail --silent --show-error --max-time 25 'https://purge.jsdelivr.net/npm/@popicons/svg@latest/catalog.json'
