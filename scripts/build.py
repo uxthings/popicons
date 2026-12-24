@@ -93,6 +93,17 @@ def catalog(path):
     return records
 
 
+def check_removals(previous, icons, removed):
+    # Only the exact set reviewed for this release may leave the public exports.
+    missing = previous - icons.keys()
+    if not isinstance(removed, dict) or set(removed) != missing:
+        raise ValueError('Unreviewed change to existing icon exports: ' + ', '.join(sorted(missing)))
+    targets = [target for target in removed.values() if target is not None]
+    if (any(not isinstance(t, str) or t in previous or t not in icons or 'replacement' in icons[t]
+            for t in targets) or len(set(targets)) != len(targets)):
+        raise ValueError('Invalid replacement for a removed export')
+
+
 def releases():
     paths = sorted((ROOT / 'catalog').glob('*.json'), key=lambda path: version_key(path.stem))
     if not paths or paths[0].stem != BASE_VERSION:
@@ -101,9 +112,7 @@ def releases():
     previous = set()
     for path in paths:
         icons = catalog(path)
-        missing = previous - icons.keys()
-        if missing:
-            raise ValueError(f'{path.name} would remove existing icon exports: {", ".join(sorted(missing))}')
+        check_removals(previous, icons, read_json(path).get('removedExports', {}))
         history[path.stem] = icons
         previous = set(icons)
     return history
@@ -216,6 +225,9 @@ def main():
         return
     version = args.version or next(reversed(history))
     if version == next(reversed(history)):
+        for old in read_json(ROOT / 'catalog' / f'{version}.json').get('removedExports', {}):
+            if any((ROOT / 'svg' / style / (old + '.svg')).exists() for style in VARIANTS):
+                raise ValueError(f'Removed SVG still present: {old}')
         for slug, icon in history[version].items():
             for style, source in icon['styles'].items():
                 if (ROOT / 'svg' / style / (slug + '.svg')).read_text() != source:
