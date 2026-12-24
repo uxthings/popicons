@@ -85,6 +85,11 @@ def catalog(path):
         records[slug] = icon
     if not records:
         raise ValueError('The catalog is empty')
+    for icon in records.values():
+        target = icon.get('replacement')
+        if target is not None and (target not in records or 'replacement' in records[target]
+                                   or icon['styles'] != records[target]['styles']):
+            raise ValueError(f"Invalid replacement for {icon['slug']}")
     return records
 
 
@@ -111,7 +116,9 @@ def component_name(slug, variant):
 def write_catalog(path, version, icons):
     metadata = [{'slug': slug, 'category': icon['category'], 'tags': icon['tags'], 'sheet': index // SPRITE_SIZE}
                 for index, (slug, icon) in enumerate(icons.items())]
-    write_json(path / 'catalog.json', {'version': version, 'icons': metadata})
+    # Keep historical exports for existing imports and older plugin builds.
+    aliases = {slug: i['replacement'] for slug, i in icons.items() if 'replacement' in i}
+    write_json(path / 'catalog.json', {'version': version, 'icons': metadata, 'aliases': aliases})
     # One request per style in Figma, without leaking any editor coordinates.
     for variant in VARIANTS:
         write_json(path / 'figma' / f'{variant}.json', {

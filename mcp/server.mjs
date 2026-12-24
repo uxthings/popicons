@@ -9,6 +9,7 @@ const dir = new URL('../catalog/', import.meta.url)
 const file = (await readdir(dir)).filter(f => /^\d+\.\d+\.\d+\.json$/.test(f))
   .sort((a,b) => a.localeCompare(b,'en',{numeric:true})).at(-1)
 const {version, icons} = JSON.parse(await readFile(new URL(file, dir), 'utf8'))
+const searchable = icons.filter(icon => !('replacement' in icon))
 const byName = new Map(icons.map(icon => [icon.slug, icon]))
 const server = new McpServer({name:'popicons', version:'0.1.0'})
 const readonly = {readOnlyHint:true, openWorldHint:false}
@@ -25,7 +26,7 @@ server.registerTool('search_icons', {
   annotations:readonly
 }, ({query,limit}) => {
   const q = query.toLowerCase().replace(/\s+/g,'-')
-  const results = icons.map(({slug,category,tags}) => {
+  const results = searchable.map(({slug,category,tags}) => {
     const terms = [slug,category,...tags].join(' ').toLowerCase()
     const rank = slug === q ? 4 : tags.includes(q) ? 3 : slug.startsWith(q) ? 2 :
       q.split('-').filter(Boolean).every(w => terms.includes(w)) ? 1 : 0
